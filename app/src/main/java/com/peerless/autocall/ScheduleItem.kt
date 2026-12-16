@@ -5,5 +5,5 @@ data class ScheduleItem(
     val phoneNumber: String,
     val hour: Int,
     val minute: Int,
-    val intervalMinutes: Int // 0 হলে শুধু একবার কল হবে, নাহলে প্রতি X মিনিট পর পর কল হবে
+    val intervalMinutes: Int // 0 হলে শুধু ১ বার কল হবে
 )
