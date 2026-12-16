@@ -1,21 +1,29 @@
 package com.peerless.autocall
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.SwitchCompat
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.gson.Gson
@@ -30,12 +38,35 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etInterval: EditText
     private lateinit var btnAddSchedule: Button
     private lateinit var btnStopAlarm: Button
+    private lateinit var btnPickMusic: Button
+    private lateinit var switchNightMode: SwitchCompat
+    private lateinit var switchAppLock: SwitchCompat
     private lateinit var lvSchedules: ListView
+    private lateinit var tvFooter: TextView
 
     private var selectedHour = -1
     private var selectedMinute = -1
     private val scheduleList = mutableListOf<ScheduleItem>()
     private lateinit var adapter: ScheduleAdapter
+    private var isAuthenticated = false
+
+    private val ringtonePickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (uri != null) {
+                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("alarm_music_uri", uri.toString())
+                    .apply()
+                Toast.makeText(this, "এলার্মের মিউজিক পরিবর্তন হয়েছে!", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     companion object {
         private const val PREFS_NAME = "AutoCallPrefs"
@@ -110,6 +141,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val isNight = prefs.getBoolean("night_mode", false)
+        AppCompatDelegate.setDefaultNightMode(
+            if (isNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
+
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -118,7 +155,63 @@ class MainActivity : AppCompatActivity() {
         etInterval = findViewById(R.id.etInterval)
         btnAddSchedule = findViewById(R.id.btnAddSchedule)
         btnStopAlarm = findViewById(R.id.btnStopAlarm)
+        btnPickMusic = findViewById(R.id.btnPickMusic)
+        switchNightMode = findViewById(R.id.switchNightMode)
+        switchAppLock = findViewById(R.id.switchAppLock)
         lvSchedules = findViewById(R.id.lvSchedules)
+        tvFooter = findViewById(R.id.tvFooter)
+
+        // অ্যাপ ভার্সন দেখানো
+        try {
+            val vName = packageManager.getPackageInfo(packageName, 0).versionName
+            tvFooter.text = "Build by PEERLESS | v$vName"
+        } catch (e: Exception) {
+            tvFooter.text = "Build by PEERLESS | v1.1"
+        }
+
+        // নাইট মোড সুইচ সেটআপ
+        switchNightMode.isChecked = isNight
+        switchNightMode.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("night_mode", isChecked).apply()
+            AppCompatDelegate.setDefaultNightMode(
+                if (isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
+        }
+
+        // অ্যাপ লক সুইচ সেটআপ
+        val isLockEnabled = prefs.getBoolean("app_lock", false)
+        switchAppLock.isChecked = isLockEnabled
+        if (isLockEnabled && !isAuthenticated) {
+            authenticateUser()
+        }
+
+        switchAppLock.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                val bm = BiometricManager.from(this)
+                val canAuth = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                if (canAuth == BiometricManager.BIOMETRIC_SUCCESS) {
+                    prefs.edit().putBoolean("app_lock", true).apply()
+                    Toast.makeText(this, "অ্যাপ লক চালু হয়েছে", Toast.LENGTH_SHORT).show()
+                } else {
+                    switchAppLock.isChecked = false
+                    Toast.makeText(this, "আপনার ফোনে কোনো লক (PIN/Fingerprint) সেট করা নেই!", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                prefs.edit().putBoolean("app_lock", false).apply()
+                Toast.makeText(this, "অ্যাপ লক বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        // মিউজিক চেঞ্জ বাটন
+        btnPickMusic.setOnClickListener {
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "এলার্মের মিউজিক বাছাই করুন")
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            }
+            ringtonePickerLauncher.launch(intent)
+        }
 
         checkAndRequestPermissions()
 
@@ -156,7 +249,6 @@ class MainActivity : AppCompatActivity() {
             scheduleAlarm(this, newItem)
             adapter.notifyDataSetChanged()
 
-            // ইনপুট রিসেট
             selectedHour = -1
             selectedMinute = -1
             btnPickTime.text = "সময় বাছাই করুন"
@@ -165,24 +257,67 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnStopAlarm.setOnClickListener {
-            CallReceiver.stopAlarm()
+            AlarmService.stopAlarm(this)
             btnStopAlarm.visibility = View.GONE
             Toast.makeText(this, "এলার্ম বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
         }
     }
 
+    // ভলিউম ডাউন বাটনে চাপলে এলার্ম বন্ধ হবে
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && AlarmService.isAlarmRunning) {
+            AlarmService.stopAlarm(this)
+            btnStopAlarm.visibility = View.GONE
+            Toast.makeText(this, "ভলিউম বাটনের মাধ্যমে এলার্ম বন্ধ হয়েছে", Toast.LENGTH_SHORT).show()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onResume() {
         super.onResume()
-        if (CallReceiver.activeRingtone?.isPlaying == true) {
-            btnStopAlarm.visibility = View.VISIBLE
-        } else {
-            btnStopAlarm.visibility = View.GONE
-        }
+        btnStopAlarm.visibility = if (AlarmService.isAlarmRunning) View.VISIBLE else View.GONE
+    }
+
+    private fun authenticateUser() {
+        val executor = ContextCompat.getMainExecutor(this)
+        val biometricPrompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                isAuthenticated = true
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                finish()
+            }
+        })
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Auto Call & Alarm লক করা")
+            .setSubtitle("অ্যাপে প্রবেশ করতে ফোনের লক দিন")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build()
+
+        biometricPrompt.authenticate(promptInfo)
     }
 
     private fun checkAndRequestPermissions() {
+        val permissionsNeeded = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CALL_PHONE), 101)
+            permissionsNeeded.add(Manifest.permission.CALL_PHONE)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            permissionsNeeded.add(Manifest.permission.READ_PHONE_STATE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionsNeeded.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        if (permissionsNeeded.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, permissionsNeeded.toTypedArray(), 101)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
