@@ -1,95 +1,123 @@
-package com.peerless.wifibridge
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
 
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Bundle
-import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import com.google.android.material.switchmaterial.SwitchMaterial
-import rikka.shizuku.Shizuku
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
 
-class SettingsActivity : AppCompatActivity() {
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Settings"
+            android:textColor="#0288D1"
+            android:textSize="24sp"
+            android:textStyle="bold" />
 
-    private val shizukuPermissionListener =
-        Shizuku.OnRequestPermissionResultListener { _, grantResult ->
-            val granted = grantResult == PackageManager.PERMISSION_GRANTED
-            val prefs = getSharedPreferences("WifiBridgePrefs", Context.MODE_PRIVATE)
-            prefs.edit().putBoolean("shizuku_enabled", granted).apply()
-            findViewById<SwitchMaterial>(R.id.swShizuku).isChecked = granted
-            Toast.makeText(
-                this,
-                if (granted) "Shizuku Permission Granted" else "Shizuku Permission Denied",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
+        <!-- Hotspot / Wi-Fi Direct Config -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Hotspot / Wi-Fi Direct Configuration"
+            android:textColor="#0288D1"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_settings)
+        <EditText
+            android:id="@+id/etSsid"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="8dp"
+            android:background="@android:drawable/edit_text"
+            android:hint="Wi-Fi Name (SSID)"
+            android:inputType="text"
+            android:paddingHorizontal="12dp" />
 
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+        <EditText
+            android:id="@+id/etPassword"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="8dp"
+            android:background="@android:drawable/edit_text"
+            android:hint="Password (Min 8 characters)"
+            android:inputType="textVisiblePassword"
+            android:paddingHorizontal="12dp" />
 
-        val prefs = getSharedPreferences("WifiBridgePrefs", Context.MODE_PRIVATE)
+        <Button
+            android:id="@+id/btnSaveWifiConfig"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#03A9F4"
+            android:text="Save Name &amp; Password"
+            android:textColor="#FFFFFF" />
 
-        val swNightMode = findViewById<SwitchMaterial>(R.id.swNightMode)
-        val swDeviceLock = findViewById<SwitchMaterial>(R.id.swDeviceLock)
-        val swShizuku = findViewById<SwitchMaterial>(R.id.swShizuku)
-        val swWifiDirect = findViewById<SwitchMaterial>(R.id.swWifiDirect)
-        val tvAppVersion = findViewById<TextView>(R.id.tvAppVersion)
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="16dp"
+            android:background="#33888888" />
 
-        // Load Saved States
-        swNightMode.isChecked = prefs.getBoolean("night_mode", false)
-        swDeviceLock.isChecked = prefs.getBoolean("device_lock", false)
-        swShizuku.isChecked = prefs.getBoolean("shizuku_enabled", true)
-        swWifiDirect.isChecked = prefs.getBoolean("wifi_direct_enabled", true)
-        tvAppVersion.text = "App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swNightMode"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="Night Mode"
+            android:textSize="16sp" />
 
-        // 1. Night Mode Toggle
-        swNightMode.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("night_mode", isChecked).apply()
-            AppCompatDelegate.setDefaultNightMode(
-                if (isChecked) AppCompatDelegate.MODE_NIGHT_YES
-                else AppCompatDelegate.MODE_NIGHT_NO
-            )
-        }
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swDeviceLock"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="Enable Device Lock Security"
+            android:textSize="16sp" />
 
-        // 2. Device Lock Security Toggle
-        swDeviceLock.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("device_lock", isChecked).apply()
-        }
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swShizuku"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="Shizuku Access (Priority Mode)"
+            android:textSize="16sp" />
 
-        // 3. Shizuku Access On/Off
-        swShizuku.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked) {
-                if (Shizuku.pingBinder()) {
-                    if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                        prefs.edit().putBoolean("shizuku_enabled", true).apply()
-                    } else {
-                        Shizuku.requestPermission(1001)
-                    }
-                } else {
-                    prefs.edit().putBoolean("shizuku_enabled", true).apply()
-                    Toast.makeText(
-                        this,
-                        "Shizuku service not running. Will fallback to Wi-Fi Direct.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            } else {
-                prefs.edit().putBoolean("shizuku_enabled", false).apply()
-            }
-        }
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swWifiDirect"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="Wi-Fi Direct (Fallback Mode)"
+            android:textSize="16sp" />
 
-        // 4. Wi-Fi Direct On/Off
-        swWifiDirect.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("wifi_direct_enabled", isChecked).apply()
-        }
-    }
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="16dp"
+            android:background="#33888888" />
 
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
-        super.onDestroy()
-    }
-}
+        <TextView
+            android:id="@+id/tvAppVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="App Version: 1.0.0"
+            android:textSize="16sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:text="Build by PEERLESS"
+            android:textColor="#757575"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+</ScrollView>
