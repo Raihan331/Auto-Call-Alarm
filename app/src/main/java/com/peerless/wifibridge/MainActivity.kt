@@ -185,7 +185,7 @@ class MainActivity : AppCompatActivity() {
             val safePass = pass.replace("\"", "")
             val cmd = arrayOf(
                 "sh", "-c",
-                "cmd wifi start-softap \"$safeSsid\" wpa2 \"$safePass\" || service call connectivity 24 i32 0"
+                "cmd wifi start-softap \"$safeSsid\" wpa2 \"$safePass\""
             )
             val process = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
@@ -194,11 +194,33 @@ class MainActivity : AppCompatActivity() {
                 String::class.java
             ).apply { isAccessible = true }.invoke(null, cmd, null, null) as Process
 
+            val output = process.inputStream.bufferedReader().readText()
+            val error = process.errorStream.bufferedReader().readText()
             val exitCode = process.waitFor()
-            exitCode == 0
+
+            if (exitCode != 0 || error.isNotEmpty() || output.contains("Unknown command", true)) {
+                return false
+            }
+
+            // Wait 1 second and verify if SoftAP interface actually started
+            Thread.sleep(1000)
+            isSoftApInterfaceActive()
         } catch (_: Exception) {
             false
         }
+    }
+
+    private fun isSoftApInterfaceActive(): Boolean {
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val intf = interfaces.nextElement()
+                if (intf.isUp && (intf.name.contains("ap") || intf.name.contains("swlan"))) {
+                    return true
+                }
+            }
+        } catch (_: Exception) {}
+        return false
     }
 
     @SuppressLint("MissingPermission")
@@ -213,7 +235,7 @@ class MainActivity : AppCompatActivity() {
 
         val listener = object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                activeMode = "Wi-Fi Direct (Fallback Active)"
+                activeMode = "Wi-Fi Direct (Active)"
                 handler.postDelayed({ fetchWifiDirectGroupInfo() }, 1200)
                 handler.post(deviceRefreshRunnable)
             }
@@ -227,7 +249,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Android 10 (API 29)+ supports custom NetworkName & Passphrase in Wi-Fi Direct
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val formattedSsid = if (customSsid.startsWith("DIRECT-")) customSsid else "DIRECT-PB-$customSsid"
