@@ -49,7 +49,7 @@ class ProxyService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("WifiBridge Active")
             .setContentText("Proxy running on Port $PORT | Build by PEERLESS")
-            .setSmallIcon(android.R.drawable.stat_sys_tether_wifi)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
         startForeground(1, notification)
     }
