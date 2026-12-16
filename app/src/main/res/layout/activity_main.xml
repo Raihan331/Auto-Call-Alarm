@@ -3,8 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF"
-    android:padding="16dp">
+    android:padding="14dp">
 
     <TextView
         android:layout_width="match_parent"
@@ -14,7 +13,7 @@
         android:textStyle="bold"
         android:textColor="#0288D1"
         android:gravity="center"
-        android:layout_marginBottom="12dp"/>
+        android:layout_marginBottom="8dp"/>
 
     <Button
         android:id="@+id/btnStopAlarm"
@@ -24,7 +23,40 @@
         android:backgroundTint="#D32F2F"
         android:textColor="#FFFFFF"
         android:visibility="gone"
-        android:layout_marginBottom="10dp"/>
+        android:layout_marginBottom="8dp"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="8dp">
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchNightMode"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="নাইট মোড"
+            android:textSize="13sp"/>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchAppLock"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="অ্যাপ লক"
+            android:textSize="13sp"/>
+
+        <Button
+            android:id="@+id/btnPickMusic"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:text="মিউজিক"
+            android:textSize="12sp"
+            android:backgroundTint="#00897B"
+            android:textColor="#FFFFFF"/>
+    </LinearLayout>
 
     <EditText
         android:id="@+id/etPhoneNumber"
@@ -32,15 +64,14 @@
         android:layout_height="wrap_content"
         android:hint="ফোন নাম্বার লিখুন (যেমন: 017XXXXXXXX)"
         android:inputType="phone"
-        android:padding="12dp"
-        android:background="@android:drawable/edit_text"
-        android:layout_marginBottom="8dp"/>
+        android:padding="10dp"
+        android:layout_marginBottom="6dp"/>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="6dp">
 
         <Button
             android:id="@+id/btnPickTime"
@@ -59,8 +90,7 @@
             android:layout_height="wrap_content"
             android:hint="কত মিনিট পর পর? (0 = ১ বার)"
             android:inputType="number"
-            android:padding="12dp"
-            android:background="@android:drawable/edit_text"/>
+            android:padding="10dp"/>
     </LinearLayout>
 
     <Button
@@ -71,31 +101,30 @@
         android:backgroundTint="#0288D1"
         android:textColor="#FFFFFF"
         android:textStyle="bold"
-        android:layout_marginBottom="12dp"/>
+        android:layout_marginBottom="8dp"/>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="সেট করা সময়সমূহ:"
         android:textStyle="bold"
-        android:textColor="#333333"
-        android:layout_marginBottom="6dp"/>
+        android:layout_marginBottom="4dp"/>
 
     <ListView
         android:id="@+id/lvSchedules"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:divider="#EEEEEE"
         android:dividerHeight="6dp"/>
 
     <TextView
+        android:id="@+id/tvFooter"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Build by PEERLESS"
+        android:text="Build by PEERLESS | v1.1"
         android:textSize="12sp"
         android:textColor="#888888"
         android:gravity="center"
-        android:layout_marginTop="8dp"/>
+        android:layout_marginTop="6dp"/>
 
 </LinearLayout>
