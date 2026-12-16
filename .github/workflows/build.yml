@@ -49,3 +49,9 @@ jobs:
         with:
           name: WifiBridge-PEERLESS-APK
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Upload Keystore File
+        uses: actions/upload-artifact@v4
+        with:
+          name: WifiBridge-Release-Keystore
+          path: app/release.keystore
