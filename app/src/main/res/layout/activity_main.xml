@@ -3,106 +3,99 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:background="#FFFFFF"
+    android:padding="16dp">
 
-    <!-- Header -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="WifiBridge"
-            android:textColor="#0288D1"
-            android:textSize="24sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnSettings"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:backgroundTint="#03A9F4"
-            android:text="Settings"
-            android:textColor="#FFFFFF" />
-    </LinearLayout>
-
-    <!-- Connection Status Card -->
     <TextView
-        android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:background="#1A03A9F4"
-        android:padding="16dp"
-        android:text="Status: Stopped\nMode: Ready"
-        android:textSize="15sp" />
+        android:text="Auto Call &amp; Alarm"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:textColor="#0288D1"
+        android:gravity="center"
+        android:layout_marginBottom="12dp"/>
 
-    <!-- Start / Stop Button -->
     <Button
-        android:id="@+id/btnToggleBridge"
+        android:id="@+id/btnStopAlarm"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginTop="16dp"
-        android:backgroundTint="#03A9F4"
-        android:text="Start Sharing Wi-Fi"
+        android:layout_height="wrap_content"
+        android:text="এলার্ম বন্ধ করুন (STOP ALARM)"
+        android:backgroundTint="#D32F2F"
         android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:visibility="gone"
+        android:layout_marginBottom="10dp"/>
 
-    <!-- Connected Devices Section -->
+    <EditText
+        android:id="@+id/etPhoneNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="ফোন নাম্বার লিখুন (যেমন: 017XXXXXXXX)"
+        android:inputType="phone"
+        android:padding="12dp"
+        android:background="@android:drawable/edit_text"
+        android:layout_marginBottom="8dp"/>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Connected Devices"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+        android:orientation="horizontal"
+        android:layout_marginBottom="8dp">
 
         <Button
-            android:id="@+id/btnRefreshDevices"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
+            android:id="@+id/btnPickTime"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="Refresh"
-            android:textColor="#0288D1" />
+            android:text="সময় বাছাই করুন"
+            android:backgroundTint="#03A9F4"
+            android:textColor="#FFFFFF"
+            android:layout_marginEnd="6dp"/>
+
+        <EditText
+            android:id="@+id/etInterval"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:hint="কত মিনিট পর পর? (0 = ১ বার)"
+            android:inputType="number"
+            android:padding="12dp"
+            android:background="@android:drawable/edit_text"/>
     </LinearLayout>
 
-    <ScrollView
+    <Button
+        android:id="@+id/btnAddSchedule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="+ শিডিউল যোগ করুন"
+        android:backgroundTint="#0288D1"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold"
+        android:layout_marginBottom="12dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="সেট করা সময়সমূহ:"
+        android:textStyle="bold"
+        android:textColor="#333333"
+        android:layout_marginBottom="6dp"/>
+
+    <ListView
+        android:id="@+id/lvSchedules"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
         android:layout_weight="1"
-        android:background="#0D888888"
-        android:padding="12dp">
+        android:divider="#EEEEEE"
+        android:dividerHeight="6dp"/>
 
-        <TextView
-            android:id="@+id/tvDeviceList"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="No devices connected yet."
-            android:textSize="14sp" />
-    </ScrollView>
-
-    <!-- Footer Branding -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="center"
         android:text="Build by PEERLESS"
-        android:textColor="#757575"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:textSize="12sp"
+        android:textColor="#888888"
+        android:gravity="center"
+        android:layout_marginTop="8dp"/>
 
 </LinearLayout>
