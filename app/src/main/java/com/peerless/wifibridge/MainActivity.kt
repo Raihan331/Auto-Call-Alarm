@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
@@ -135,6 +136,8 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("WifiBridgePrefs", Context.MODE_PRIVATE)
         val useShizuku = prefs.getBoolean("shizuku_enabled", true)
         val useWifiDirect = prefs.getBoolean("wifi_direct_enabled", true)
+        val customSsid = prefs.getString("custom_ssid", "WifiBridgePeerless") ?: "WifiBridgePeerless"
+        val customPass = prefs.getString("custom_password", "12345678") ?: "12345678"
 
         // Start Local HTTP/HTTPS Proxy Bridge
         val proxyIntent = Intent(this, ProxyService::class.java)
@@ -147,9 +150,11 @@ class MainActivity : AppCompatActivity() {
 
         // Priority 1: Try Shizuku
         if (useShizuku && isShizukuReady()) {
-            val shizukuSuccess = triggerHotspotViaShizuku()
+            val shizukuSuccess = triggerHotspotViaShizuku(customSsid, customPass)
             if (shizukuSuccess) {
                 activeMode = "Shizuku System Hotspot"
+                p2pSsid = customSsid
+                p2pPass = customPass
                 updateUI()
                 handler.post(deviceRefreshRunnable)
                 return
@@ -158,7 +163,7 @@ class MainActivity : AppCompatActivity() {
 
         // Priority 2: Fallback to Wi-Fi Direct
         if (useWifiDirect) {
-            startWifiDirectGroup()
+            startWifiDirectGroup(customSsid, customPass)
         } else {
             activeMode = "Proxy Only (Enable Shizuku or Wi-Fi Direct in Settings)"
             updateUI()
@@ -174,10 +179,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun triggerHotspotViaShizuku(): Boolean {
+    private fun triggerHotspotViaShizuku(ssid: String, pass: String): Boolean {
         return try {
-            // Execute privileged shell command via Shizuku binder
-            val cmd = arrayOf("sh", "-c", "cmd wifi start-softap WifiBridgePeerless wpa2 12345678 || service call connectivity 24 i32 0")
+            val safeSsid = ssid.replace("\"", "")
+            val safePass = pass.replace("\"", "")
+            val cmd = arrayOf(
+                "sh", "-c",
+                "cmd wifi start-softap \"$safeSsid\" wpa2 \"$safePass\" || service call connectivity 24 i32 0"
+            )
             val process = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
                 Array<String>::class.java,
@@ -193,7 +202,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun startWifiDirectGroup() {
+    private fun startWifiDirectGroup(customSsid: String, customPass: String) {
         val manager = wifiP2pManager
         val channel = wifiP2pChannel
         if (manager == null || channel == null) {
@@ -202,7 +211,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        manager.createGroup(channel, object : WifiP2pManager.ActionListener {
+        val listener = object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 activeMode = "Wi-Fi Direct (Fallback Active)"
                 handler.postDelayed({ fetchWifiDirectGroupInfo() }, 1200)
@@ -216,7 +225,24 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
                 } catch (_: Exception) {}
             }
-        })
+        }
+
+        // Android 10 (API 29)+ supports custom NetworkName & Passphrase in Wi-Fi Direct
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val formattedSsid = if (customSsid.startsWith("DIRECT-")) customSsid else "DIRECT-PB-$customSsid"
+                val config = WifiP2pConfig.Builder()
+                    .setNetworkName(formattedSsid)
+                    .setPassphrase(customPass)
+                    .build()
+                manager.createGroup(channel, config, listener)
+                return
+            } catch (_: Exception) {
+                // Fallback to default createGroup if device rejects custom config
+            }
+        }
+
+        manager.createGroup(channel, listener)
     }
 
     @SuppressLint("MissingPermission")
@@ -241,12 +267,10 @@ class MainActivity : AppCompatActivity() {
         ProxyService.runningState = false
         handler.removeCallbacks(deviceRefreshRunnable)
 
-        // Stop Wi-Fi Direct group if active
         wifiP2pChannel?.let { ch ->
             wifiP2pManager?.removeGroup(ch, null)
         }
 
-        // Stop Shizuku SoftAP if active
         if (activeMode.contains("Shizuku") && isShizukuReady()) {
             try {
                 val cmd = arrayOf("sh", "-c", "cmd wifi stop-softap")
@@ -275,14 +299,12 @@ class MainActivity : AppCompatActivity() {
         val sb = StringBuilder()
         var count = 0
 
-        // 1. Check Wi-Fi Direct P2P Clients
         for (client in p2pConnectedClients) {
             count++
             sb.append("$count. ${client.deviceName.ifEmpty { "P2P Device" }}\n")
             sb.append("   MAC: ${client.deviceAddress}\n\n")
         }
 
-        // 2. Read ARP Table for IP & MAC of Hotspot/P2P clients
         try {
             BufferedReader(FileReader("/proc/net/arp")).use { br ->
                 var line: String?
@@ -303,12 +325,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-        } catch (_: Exception) {
-            // Android 10+ restricts /proc/net/arp; fallback to P2P client list
-        }
+        } catch (_: Exception) {}
 
         tvDeviceList.text = if (count == 0) {
-            "Waiting for devices to connect...\n(Make sure other device sets Proxy IP & Port 8080)"
+            "Waiting for devices to connect...\n(Set Proxy IP & Port 8080 on the other device)"
         } else {
             "Total Connected: $count\n\n$sb"
         }
