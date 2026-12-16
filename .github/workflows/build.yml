@@ -5,12 +5,6 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-env:
-  # পাসওয়ার্ডগুলো এখানে সরাসরি দেখা যাবে
-  KEYSTORE_PASSWORD: "autotask906"
-  KEY_ALIAS: "autotaskkey906"
-  KEY_PASSWORD: "autotask906"
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,18 +24,18 @@ jobs:
         with:
           gradle-version: '8.4'
 
-      - name: Setup Keystore (Secret থেকে নেওয়া অথবা নতুন তৈরি)
+      - name: Decode Keystore from Secrets
         run: |
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
-          else
-            keytool -genkeypair -v -keystore app/release.keystore -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=PEERLESS, OU=Dev, O=PEERLESS, L=Dhaka, S=Dhaka, C=BD"
-          fi
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
 
       - name: Build Signed Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease
 
-      - name: Prepare Output Folder (APK + Keystore)
+      - name: Prepare Output Package
         run: |
           mkdir -p release_package
           cp app/build/outputs/apk/release/app-release.apk release_package/AutoCallAlarm-v1.1.apk
@@ -50,5 +44,5 @@ jobs:
       - name: Upload ZIP (APK + Keystore)
         uses: actions/upload-artifact@v4
         with:
-          name: AutoCallAlarm-Package
+          name: AutoCallAlarm-Signed-Package
           path: release_package/
