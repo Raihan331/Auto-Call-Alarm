@@ -35,7 +35,8 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var etPhoneNumber: EditText
-    private lateinit var btnPickTime: Button
+    private lateinit var btnPickStartTime: Button
+    private lateinit var btnPickEndTime: Button
     private lateinit var etInterval: EditText
     private lateinit var btnAddSchedule: Button
     private lateinit var btnStopAlarm: Button
@@ -45,8 +46,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lvSchedules: ListView
     private lateinit var tvFooter: TextView
 
-    private var selectedHour = -1
-    private var selectedMinute = -1
+    private var selectedStartHour = -1
+    private var selectedStartMinute = -1
+    private var selectedEndHour = -1
+    private var selectedEndMinute = -1
     private val scheduleList = mutableListOf<ScheduleItem>()
     private lateinit var adapter: ScheduleAdapter
     private var isAuthenticated = false
@@ -71,7 +74,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PREFS_NAME = "AutoCallPrefs"
-        private const val KEY_SCHEDULES = "schedules_list"
+        private const val KEY_SCHEDULES = "schedules_list_v2"
 
         fun saveSchedules(context: Context, list: List<ScheduleItem>) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -92,6 +95,8 @@ class MainActivity : AppCompatActivity() {
                 putExtra("ID", item.id)
                 putExtra("PHONE", item.phoneNumber)
                 putExtra("INTERVAL", item.intervalMinutes)
+                putExtra("END_HOUR", item.endHour)
+                putExtra("END_MINUTE", item.endMinute)
             }
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
@@ -101,8 +106,8 @@ class MainActivity : AppCompatActivity() {
             )
 
             val calendar = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, item.hour)
-                set(Calendar.MINUTE, item.minute)
+                set(Calendar.HOUR_OF_DAY, item.startHour)
+                set(Calendar.MINUTE, item.startMinute)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
                 if (timeInMillis <= System.currentTimeMillis()) {
@@ -110,7 +115,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // setAlarmClock ব্যবহার করলে অ্যাপ বন্ধ থাকলেও এটি আসল অ্যালার্মের মতো ঠিক সময়ে কাজ করবে
             val showIntent = Intent(context, MainActivity::class.java)
             val showPendingIntent = PendingIntent.getActivity(
                 context,
@@ -153,7 +157,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         etPhoneNumber = findViewById(R.id.etPhoneNumber)
-        btnPickTime = findViewById(R.id.btnPickTime)
+        btnPickStartTime = findViewById(R.id.btnPickStartTime)
+        btnPickEndTime = findViewById(R.id.btnPickEndTime)
         etInterval = findViewById(R.id.etInterval)
         btnAddSchedule = findViewById(R.id.btnAddSchedule)
         btnStopAlarm = findViewById(R.id.btnStopAlarm)
@@ -163,15 +168,13 @@ class MainActivity : AppCompatActivity() {
         lvSchedules = findViewById(R.id.lvSchedules)
         tvFooter = findViewById(R.id.tvFooter)
 
-        // অ্যাপ ভার্সন দেখানো
         try {
             val vName = packageManager.getPackageInfo(packageName, 0).versionName
             tvFooter.text = "Build by PEERLESS | v$vName"
         } catch (e: Exception) {
-            tvFooter.text = "Build by PEERLESS | v1.2"
+            tvFooter.text = "Build by PEERLESS | v2.0"
         }
 
-        // নাইট মোড সুইচ সেটআপ
         switchNightMode.isChecked = isNight
         switchNightMode.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("night_mode", isChecked).apply()
@@ -180,7 +183,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // অ্যাপ লক সুইচ সেটআপ
         val isLockEnabled = prefs.getBoolean("app_lock", false)
         switchAppLock.isChecked = isLockEnabled
         if (isLockEnabled && !isAuthenticated) {
@@ -196,7 +198,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "অ্যাপ লক চালু হয়েছে", Toast.LENGTH_SHORT).show()
                 } else {
                     switchAppLock.isChecked = false
-                    Toast.makeText(this, "আপনার ফোনে কোনো লক (PIN/Fingerprint) সেট করা নেই!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "আপনার ফোনে কোনো লক সেট করা নেই!", Toast.LENGTH_LONG).show()
                 }
             } else {
                 prefs.edit().putBoolean("app_lock", false).apply()
@@ -204,7 +206,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // মিউজিক চেঞ্জ বাটন
         btnPickMusic.setOnClickListener {
             val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
                 putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
@@ -221,12 +222,21 @@ class MainActivity : AppCompatActivity() {
         adapter = ScheduleAdapter()
         lvSchedules.adapter = adapter
 
-        btnPickTime.setOnClickListener {
+        btnPickStartTime.setOnClickListener {
             val cal = Calendar.getInstance()
             TimePickerDialog(this, { _, hourOfDay, minute ->
-                selectedHour = hourOfDay
-                selectedMinute = minute
-                btnPickTime.text = formatTime(hourOfDay, minute)
+                selectedStartHour = hourOfDay
+                selectedStartMinute = minute
+                btnPickStartTime.text = "শুরু: ${formatTime(hourOfDay, minute)}"
+            }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
+        }
+
+        btnPickEndTime.setOnClickListener {
+            val cal = Calendar.getInstance()
+            TimePickerDialog(this, { _, hourOfDay, minute ->
+                selectedEndHour = hourOfDay
+                selectedEndMinute = minute
+                btnPickEndTime.text = "শেষ: ${formatTime(hourOfDay, minute)}"
             }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false).show()
         }
 
@@ -236,8 +246,8 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "দয়া করে ফোন নাম্বার লিখুন", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            if (selectedHour == -1 || selectedMinute == -1) {
-                Toast.makeText(this, "দয়া করে সময় বাছাই করুন", Toast.LENGTH_SHORT).show()
+            if (selectedStartHour == -1 || selectedStartMinute == -1) {
+                Toast.makeText(this, "দয়া করে শুরুর সময় বাছাই করুন", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -245,15 +255,23 @@ class MainActivity : AppCompatActivity() {
             val interval = if (intervalStr.isEmpty()) 0 else intervalStr.toIntOrNull() ?: 0
             val id = (System.currentTimeMillis() % 100000).toInt()
 
-            val newItem = ScheduleItem(id, phone, selectedHour, selectedMinute, interval)
+            val newItem = ScheduleItem(
+                id, phone,
+                selectedStartHour, selectedStartMinute,
+                selectedEndHour, selectedEndMinute,
+                interval
+            )
             scheduleList.add(newItem)
             saveSchedules(this, scheduleList)
             scheduleAlarm(this, newItem)
             adapter.notifyDataSetChanged()
 
-            selectedHour = -1
-            selectedMinute = -1
-            btnPickTime.text = "সময় বাছাই করুন"
+            selectedStartHour = -1
+            selectedStartMinute = -1
+            selectedEndHour = -1
+            selectedEndMinute = -1
+            btnPickStartTime.text = "শুরুর সময়"
+            btnPickEndTime.text = "শেষের সময়"
             etInterval.text.clear()
             Toast.makeText(this, "শিডিউল সেট হয়েছে!", Toast.LENGTH_SHORT).show()
         }
@@ -265,12 +283,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ভলিউম ডাউন বাটনে চাপলে এলার্ম বন্ধ হবে
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && AlarmService.isAlarmRunning) {
             AlarmService.stopAlarm(this)
             btnStopAlarm.visibility = View.GONE
-            Toast.makeText(this, "ভলিউম বাটনের মাধ্যমে এলার্ম বন্ধ হয়েছে", Toast.LENGTH_SHORT).show()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -288,19 +304,16 @@ class MainActivity : AppCompatActivity() {
                 super.onAuthenticationSucceeded(result)
                 isAuthenticated = true
             }
-
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
                 finish()
             }
         })
-
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Auto Call & Alarm লক করা")
+            .setTitle("Schedule Call লক করা")
             .setSubtitle("অ্যাপে প্রবেশ করতে ফোনের লক দিন")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
             .build()
-
         biometricPrompt.authenticate(promptInfo)
     }
 
@@ -317,17 +330,13 @@ class MainActivity : AppCompatActivity() {
         ) {
             permissionsNeeded.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-
         if (permissionsNeeded.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, permissionsNeeded.toTypedArray(), 101)
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "ব্যাকগ্রাউন্ড থেকে অটো কল করার জন্য 'Appear on top' অনুমতি দিন", Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             startActivity(intent)
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!pm.isIgnoringBatteryOptimizations(packageName)) {
@@ -337,7 +346,6 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
             }
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -367,8 +375,10 @@ class MainActivity : AppCompatActivity() {
             val btnDelete = view.findViewById<Button>(R.id.btnDeleteItem)
 
             tvPhone.text = item.phoneNumber
-            val repeatText = if (item.intervalMinutes > 0) "প্রতি ${item.intervalMinutes} মিনিট পর পর" else "শুধু ১ বার"
-            tvDetails.text = "সময়: ${formatTime(item.hour, item.minute)} | $repeatText"
+            val startText = formatTime(item.startHour, item.startMinute)
+            val endText = if (item.endHour != -1 && item.endMinute != -1) " - ${formatTime(item.endHour, item.endMinute)}" else ""
+            val repeatText = if (item.intervalMinutes > 0) "প্রতি ${item.intervalMinutes} মিনিট পর" else "শুধু ১ বার"
+            tvDetails.text = "$startText$endText | $repeatText"
 
             btnDelete.setOnClickListener {
                 cancelAlarm(this@MainActivity, item.id)
