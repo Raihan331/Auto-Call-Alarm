@@ -76,7 +76,7 @@ class CallReceiver : BroadcastReceiver() {
             }
         }
 
-        // ৪. যদি intervalMinutes > 0 হয় তবে পরবর্তী কল শিডিউল হবে, আর 0 হলে শুধু ১ বারই কল যাবে
+        // ৪. যদি intervalMinutes > 0 হয় তবে পরবর্তী কল setAlarmClock দিয়ে শিডিউল হবে, আর 0 হলে শুধু ১ বারই কল যাবে
         if (intervalMinutes > 0 && id != -1) {
             val nextTriggerTime = System.currentTimeMillis() + (intervalMinutes * 60 * 1000L)
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -92,11 +92,15 @@ class CallReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTriggerTime, pendingIntent)
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, nextTriggerTime, pendingIntent)
-            }
+            val showIntent = Intent(context, MainActivity::class.java)
+            val showPendingIntent = PendingIntent.getActivity(
+                context,
+                id,
+                showIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val alarmClockInfo = AlarmManager.AlarmClockInfo(nextTriggerTime, showPendingIntent)
+            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
         }
     }
 }
