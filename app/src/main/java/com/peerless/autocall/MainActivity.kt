@@ -12,6 +12,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -109,15 +110,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
-            }
+            // setAlarmClock ব্যবহার করলে অ্যাপ বন্ধ থাকলেও এটি আসল অ্যালার্মের মতো ঠিক সময়ে কাজ করবে
+            val showIntent = Intent(context, MainActivity::class.java)
+            val showPendingIntent = PendingIntent.getActivity(
+                context,
+                item.id,
+                showIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val alarmClockInfo = AlarmManager.AlarmClockInfo(calendar.timeInMillis, showPendingIntent)
+            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
         }
 
         fun cancelAlarm(context: Context, id: Int) {
@@ -166,7 +168,7 @@ class MainActivity : AppCompatActivity() {
             val vName = packageManager.getPackageInfo(packageName, 0).versionName
             tvFooter.text = "Build by PEERLESS | v$vName"
         } catch (e: Exception) {
-            tvFooter.text = "Build by PEERLESS | v1.1"
+            tvFooter.text = "Build by PEERLESS | v1.2"
         }
 
         // নাইট মোড সুইচ সেটআপ
@@ -324,6 +326,16 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "ব্যাকগ্রাউন্ড থেকে অটো কল করার জন্য 'Appear on top' অনুমতি দিন", Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             startActivity(intent)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
