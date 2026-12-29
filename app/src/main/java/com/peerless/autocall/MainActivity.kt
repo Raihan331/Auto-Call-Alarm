@@ -90,49 +90,98 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun scheduleAlarm(context: Context, item: ScheduleItem) {
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, CallReceiver::class.java).apply {
-                action = CallReceiver.ACTION_TRIGGER_CALL
-                putExtra("ID", item.id)
-                putExtra("PHONE", item.phoneNumber)
-                putExtra("INTERVAL", item.intervalMinutes)
-                putExtra("END_HOUR", item.endHour)
-                putExtra("END_MINUTE", item.endMinute)
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                item.id,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val calendar = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, item.startHour)
-                set(Calendar.MINUTE, item.startMinute)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) {
-                    add(Calendar.DAY_OF_YEAR, 1)
+            try {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val intent = Intent(context, AlarmActivity::class.java).apply {
+                    putExtra("ID", item.id)
+                    putExtra("PHONE", item.phoneNumber)
+                    putExtra("INTERVAL", item.intervalMinutes)
+                    putExtra("END_HOUR", item.endHour)
+                    putExtra("END_MINUTE", item.endMinute)
                 }
-            }
+                val pendingIntent = PendingIntent.getActivity(
+                    context,
+                    item.id,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
 
-            val showIntent = Intent(context, MainActivity::class.java)
-            val showPendingIntent = PendingIntent.getActivity(
-                context,
-                item.id,
-                showIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val alarmClockInfo = AlarmManager.AlarmClockInfo(calendar.timeInMillis, showPendingIntent)
-            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
+                val calendar = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, item.startHour)
+                    set(Calendar.MINUTE, item.startMinute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= System.currentTimeMillis()) {
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                }
+
+                val showIntent = Intent(context, MainActivity::class.java)
+                val showPendingIntent = PendingIntent.getActivity(
+                    context,
+                    item.id,
+                    showIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val alarmClockInfo = AlarmManager.AlarmClockInfo(calendar.timeInMillis, showPendingIntent)
+                alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
+            } catch (e: Exception) {
+                Toast.makeText(context, "অ্যালার্ম সেট এরর: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        fun scheduleNextRepeat(context: Context, id: Int, phone: String, intervalMinutes: Int, endHour: Int, endMinute: Int) {
+            try {
+                val nextTriggerTime = System.currentTimeMillis() + (intervalMinutes * 60 * 1000L)
+                val shouldRepeat = if (endHour != -1 && endMinute != -1) {
+                    val endCal = Calendar.getInstance().apply {
+                        set(Calendar.HOUR_OF_DAY, endHour)
+                        set(Calendar.MINUTE, endMinute)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                        if (timeInMillis < System.currentTimeMillis()) {
+                            add(Calendar.DAY_OF_YEAR, 1)
+                        }
+                    }
+                    nextTriggerTime <= endCal.timeInMillis
+                } else {
+                    true
+                }
+
+                if (shouldRepeat) {
+                    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                    val nextIntent = Intent(context, AlarmActivity::class.java).apply {
+                        putExtra("ID", id)
+                        putExtra("PHONE", phone)
+                        putExtra("INTERVAL", intervalMinutes)
+                        putExtra("END_HOUR", endHour)
+                        putExtra("END_MINUTE", endMinute)
+                    }
+                    val pi = PendingIntent.getActivity(
+                        context,
+                        id,
+                        nextIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val showIntent = Intent(context, MainActivity::class.java)
+                    val showPi = PendingIntent.getActivity(
+                        context,
+                        id,
+                        showIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val alarmClockInfo = AlarmManager.AlarmClockInfo(nextTriggerTime, showPi)
+                    alarmManager.setAlarmClock(alarmClockInfo, pi)
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "রিপিট এরর: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
 
         fun cancelAlarm(context: Context, id: Int) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, CallReceiver::class.java).apply {
-                action = CallReceiver.ACTION_TRIGGER_CALL
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
+            val intent = Intent(context, AlarmActivity::class.java)
+            val pendingIntent = PendingIntent.getActivity(
                 context,
                 id,
                 intent,
