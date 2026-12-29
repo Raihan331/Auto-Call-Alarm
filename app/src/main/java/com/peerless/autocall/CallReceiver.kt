@@ -22,6 +22,7 @@ import java.util.Calendar
 class CallReceiver : BroadcastReceiver() {
 
     companion object {
+        const val ACTION_TRIGGER_CALL = "com.peerless.autocall.TRIGGER_CALL"
         var mediaPlayer: MediaPlayer? = null
 
         fun stopSound() {
@@ -47,7 +48,7 @@ class CallReceiver : BroadcastReceiver() {
         val endHour = intent.getIntExtra("END_HOUR", -1)
         val endMinute = intent.getIntExtra("END_MINUTE", -1)
 
-        // ১. BroadcastReceiver যেন ৫ সেকেন্ড পর্যন্ত জীবিত থাকে তার জন্য goAsync()
+        // ১. BroadcastReceiver যেন ৫ সেকেন্ড পর্যন্ত জীবিত থাকে
         val pendingResult = goAsync()
 
         // ২. স্ক্রিন ওয়েক আপ করা
@@ -58,7 +59,7 @@ class CallReceiver : BroadcastReceiver() {
         )
         wakeLock.acquire(15000L)
 
-        // ৩. সরাসরি MediaPlayer দিয়ে ৫ সেকেন্ড এলার্ম বাজানো (ForegroundService ছাড়াই, তাই ক্র্যাশ করবে না)
+        // ৩. সরাসরি MediaPlayer দিয়ে ৫ সেকেন্ড এলার্ম বাজানো
         try {
             stopSound()
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -114,7 +115,7 @@ class CallReceiver : BroadcastReceiver() {
             }
         }, 5000L)
 
-        // ৫. পরবর্তী কল শিডিউল করা (যদি শেষের সময় পার না হয়ে থাকে)
+        // ৫. পরবর্তী কল শিডিউল করা (রাত ১২টার পরের সময়ও সঠিকভাবে হিসাব করবে)
         if (intervalMinutes > 0 && id != -1) {
             val nextTriggerTime = System.currentTimeMillis() + (intervalMinutes * 60 * 1000L)
             val shouldRepeat = if (endHour != -1 && endMinute != -1) {
@@ -123,6 +124,9 @@ class CallReceiver : BroadcastReceiver() {
                     set(Calendar.MINUTE, endMinute)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis < System.currentTimeMillis()) {
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
                 }
                 nextTriggerTime <= endCal.timeInMillis
             } else {
@@ -132,6 +136,7 @@ class CallReceiver : BroadcastReceiver() {
             if (shouldRepeat) {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val nextIntent = Intent(context, CallReceiver::class.java).apply {
+                    action = ACTION_TRIGGER_CALL
                     putExtra("ID", id)
                     putExtra("PHONE", phone)
                     putExtra("INTERVAL", intervalMinutes)
