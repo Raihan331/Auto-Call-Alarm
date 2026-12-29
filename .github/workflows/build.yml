@@ -35,10 +35,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease
 
-      - name: Prepare Output Package
+      - name: Prepare Output Package (APK + Keystore)
         run: |
           mkdir -p release_package
-          cp app/build/outputs/apk/release/app-release.apk release_package/AutoCallAlarm-v1.1.apk
+          cp app/build/outputs/apk/release/app-release.apk release_package/AutoCallAlarm-v1.2.apk
           cp app/release.keystore release_package/release.keystore
 
       - name: Upload ZIP (APK + Keystore)
