@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
         fun scheduleAlarm(context: Context, item: ScheduleItem) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val intent = Intent(context, CallReceiver::class.java).apply {
+                action = CallReceiver.ACTION_TRIGGER_CALL
                 putExtra("ID", item.id)
                 putExtra("PHONE", item.phoneNumber)
                 putExtra("INTERVAL", item.intervalMinutes)
@@ -128,7 +129,9 @@ class MainActivity : AppCompatActivity() {
 
         fun cancelAlarm(context: Context, id: Int) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, CallReceiver::class.java)
+            val intent = Intent(context, CallReceiver::class.java).apply {
+                action = CallReceiver.ACTION_TRIGGER_CALL
+            }
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
                 id,
@@ -277,15 +280,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnStopAlarm.setOnClickListener {
-            AlarmService.stopAlarm(this)
+            CallReceiver.stopSound()
             btnStopAlarm.visibility = View.GONE
             Toast.makeText(this, "এলার্ম বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
         }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && AlarmService.isAlarmRunning) {
-            AlarmService.stopAlarm(this)
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && CallReceiver.mediaPlayer?.isPlaying == true) {
+            CallReceiver.stopSound()
             btnStopAlarm.visibility = View.GONE
             return true
         }
@@ -294,7 +297,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        btnStopAlarm.visibility = if (AlarmService.isAlarmRunning) View.VISIBLE else View.GONE
+        btnStopAlarm.visibility = if (CallReceiver.mediaPlayer?.isPlaying == true) View.VISIBLE else View.GONE
     }
 
     private fun authenticateUser() {
