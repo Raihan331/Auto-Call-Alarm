@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -94,6 +95,13 @@ class AlarmService : Service() {
             mediaPlayer?.stop()
             mediaPlayer?.release()
 
+            // লাউড স্পিকার চালু করা এবং এলার্ম ভলিউম ফুল করে দেওয়া
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audioManager.mode = AudioManager.MODE_NORMAL
+            audioManager.isSpeakerphoneOn = true
+            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxVolume, 0)
+
             val prefs = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
             val savedUriStr = prefs.getString("alarm_music_uri", null)
             val alarmUri: Uri = if (!savedUriStr.isNullOrEmpty()) {
@@ -126,6 +134,10 @@ class AlarmService : Service() {
             mediaPlayer?.stop()
             mediaPlayer?.release()
             mediaPlayer = null
+
+            // এলার্ম বন্ধ হলে স্পিকারফোন স্বাভাবিক অবস্থায় ফিরিয়ে আনা
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audioManager.isSpeakerphoneOn = false
         } catch (e: Exception) {
             e.printStackTrace()
         }
