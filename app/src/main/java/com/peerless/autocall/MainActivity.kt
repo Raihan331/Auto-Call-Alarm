@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun scheduleAlarm(context: Context, item: ScheduleItem) {
+            if (!item.isEnabled) return
             try {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val intent = Intent(context, AlarmActivity::class.java).apply {
@@ -197,7 +198,9 @@ class MainActivity : AppCompatActivity() {
         fun rescheduleAll(context: Context) {
             val list = loadSchedules(context)
             for (item in list) {
-                scheduleAlarm(context, item)
+                if (item.isEnabled) {
+                    scheduleAlarm(context, item)
+                }
             }
         }
     }
@@ -222,10 +225,8 @@ class MainActivity : AppCompatActivity() {
         lvSchedules = findViewById(R.id.lvSchedules)
         tvFooter = findViewById(R.id.tvFooter)
 
-        // ফুটারে শুধু ব্র্যান্ডের নাম থাকবে, ভার্সন শুধু About-এ দেখাবে
         tvFooter.text = "Build by PEERLESS"
 
-        // ৩-ডট মেনু বাটন
         btnMenu.setOnClickListener { view ->
             val popup = PopupMenu(this, view)
             popup.menu.add(0, 1, 0, "সেটিংস (Settings)")
@@ -283,7 +284,8 @@ class MainActivity : AppCompatActivity() {
                 id, phone,
                 selectedStartHour, selectedStartMinute,
                 selectedEndHour, selectedEndMinute,
-                interval
+                interval,
+                true
             )
             scheduleList.add(newItem)
             saveSchedules(this, scheduleList)
@@ -305,6 +307,90 @@ class MainActivity : AppCompatActivity() {
             btnStopAlarm.visibility = View.GONE
             Toast.makeText(this, "এলার্ম বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showEditScheduleDialog(position: Int) {
+        val item = scheduleList[position]
+        var editStartH = item.startHour
+        var editStartM = item.startMinute
+        var editEndH = item.endHour
+        var editEndM = item.endMinute
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(50, 40, 50, 20)
+        }
+
+        val etPhone = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_PHONE
+            hint = "ফোন নাম্বার"
+            setText(item.phoneNumber)
+        }
+
+        val btnStart = Button(this).apply {
+            text = "শুরু: ${formatTime(editStartH, editStartM)}"
+            setOnClickListener {
+                TimePickerDialog(this@MainActivity, { _, h, m ->
+                    editStartH = h
+                    editStartM = m
+                    text = "শুরু: ${formatTime(h, m)}"
+                }, editStartH, editStartM, false).show()
+            }
+        }
+
+        val btnEnd = Button(this).apply {
+            text = if (editEndH != -1 && editEndM != -1) "শেষ: ${formatTime(editEndH, editEndM)}" else "শেষের সময় (ঐচ্ছিক)"
+            setOnClickListener {
+                val initH = if (editEndH != -1) editEndH else editStartH
+                val initM = if (editEndM != -1) editEndM else editStartM
+                TimePickerDialog(this@MainActivity, { _, h, m ->
+                    editEndH = h
+                    editEndM = m
+                    text = "শেষ: ${formatTime(h, m)}"
+                }, initH, initM, false).show()
+            }
+        }
+
+        val etEditInterval = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "কত মিনিট পর পর? (0 বা খালি = ১ বার)"
+            setText(if (item.intervalMinutes > 0) item.intervalMinutes.toString() else "")
+        }
+
+        layout.addView(etPhone)
+        layout.addView(btnStart)
+        layout.addView(btnEnd)
+        layout.addView(etEditInterval)
+
+        AlertDialog.Builder(this)
+            .setTitle("শিডিউল ইডিট করুন")
+            .setView(layout)
+            .setPositiveButton("সেভ করুন") { _, _ ->
+                val newPhone = etPhone.text.toString().trim()
+                if (newPhone.isEmpty()) {
+                    Toast.makeText(this, "ফোন নাম্বার খালি রাখা যাবে না", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val newInterval = etEditInterval.text.toString().trim().toIntOrNull() ?: 0
+
+                cancelAlarm(this, item.id)
+
+                item.phoneNumber = newPhone
+                item.startHour = editStartH
+                item.startMinute = editStartM
+                item.endHour = editEndH
+                item.endMinute = editEndM
+                item.intervalMinutes = newInterval
+
+                saveSchedules(this, scheduleList)
+                if (item.isEnabled) {
+                    scheduleAlarm(this, item)
+                }
+                adapter.notifyDataSetChanged()
+                Toast.makeText(this, "শিডিউল আপডেট হয়েছে!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
     }
 
     private fun showSettingsDialog() {
@@ -459,7 +545,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        // অ্যাপ থেকে বের হলেই (ব্যাকগ্রাউন্ডে গেলে) লক রিসেট হবে
         isAuthenticated = false
     }
 
@@ -548,20 +633,50 @@ class MainActivity : AppCompatActivity() {
 
             val tvPhone = view.findViewById<TextView>(R.id.tvItemPhone)
             val tvDetails = view.findViewById<TextView>(R.id.tvItemDetails)
-            val btnDelete = view.findViewById<Button>(R.id.btnDeleteItem)
+            val btnItemMenu = view.findViewById<ImageButton>(R.id.btnItemMenu)
 
             tvPhone.text = item.phoneNumber
             val startText = formatTime(item.startHour, item.startMinute)
             val endText = if (item.endHour != -1 && item.endMinute != -1) " - ${formatTime(item.endHour, item.endMinute)}" else ""
             val repeatText = if (item.intervalMinutes > 0) "প্রতি ${item.intervalMinutes} মিনিট পর" else "শুধু ১ বার"
-            tvDetails.text = "$startText$endText | $repeatText"
+            val statusText = if (item.isEnabled) "" else " • [বন্ধ আছে]"
+            tvDetails.text = "$startText$endText | $repeatText$statusText"
 
-            btnDelete.setOnClickListener {
-                cancelAlarm(this@MainActivity, item.id)
-                scheduleList.removeAt(position)
-                saveSchedules(this@MainActivity, scheduleList)
-                notifyDataSetChanged()
-                Toast.makeText(this@MainActivity, "শিডিউল মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+            // বন্ধ থাকলে আইটেমটি হালকা (ফেইড) দেখাবে
+            view.alpha = if (item.isEnabled) 1.0f else 0.55f
+
+            btnItemMenu.setOnClickListener { anchor ->
+                val popup = PopupMenu(this@MainActivity, anchor)
+                popup.menu.add(0, 1, 0, "ইডিট")
+                popup.menu.add(0, 2, 1, if (item.isEnabled) "বন্ধ" else "চালু")
+                popup.menu.add(0, 3, 2, "ডিলিট")
+
+                popup.setOnMenuItemClickListener { menuItem ->
+                    when (menuItem.itemId) {
+                        1 -> showEditScheduleDialog(position)
+                        2 -> {
+                            item.isEnabled = !item.isEnabled
+                            if (item.isEnabled) {
+                                scheduleAlarm(this@MainActivity, item)
+                                Toast.makeText(this@MainActivity, "শিডিউল চালু হয়েছে", Toast.LENGTH_SHORT).show()
+                            } else {
+                                cancelAlarm(this@MainActivity, item.id)
+                                Toast.makeText(this@MainActivity, "শিডিউল বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
+                            }
+                            saveSchedules(this@MainActivity, scheduleList)
+                            notifyDataSetChanged()
+                        }
+                        3 -> {
+                            cancelAlarm(this@MainActivity, item.id)
+                            scheduleList.removeAt(position)
+                            saveSchedules(this@MainActivity, scheduleList)
+                            notifyDataSetChanged()
+                            Toast.makeText(this@MainActivity, "শিডিউল মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    true
+                }
+                popup.show()
             }
 
             return view
