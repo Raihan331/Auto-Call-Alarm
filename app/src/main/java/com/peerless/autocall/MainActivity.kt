@@ -412,8 +412,8 @@ class MainActivity : AppCompatActivity() {
             "2.0"
         }
         AlertDialog.Builder(this)
-            .setTitle("Schedule Call")
-            .setMessage("ভার্সন: v$vName\n\nনির্ধারিত সময়ে অটোমেটিক কল ও প্রি-কল এলার্ম অ্যাপ।\n\nBuild by PEERLESS")
+            .setTitle("About")
+            .setMessage("Version: v$vName")
             .setPositiveButton("ঠিক আছে", null)
             .show()
     }
