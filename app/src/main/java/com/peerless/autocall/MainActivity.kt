@@ -3,6 +3,7 @@ package com.peerless.autocall
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.AlertDialog
 import android.app.PendingIntent
 import android.app.TimePickerDialog
 import android.content.Context
@@ -14,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -22,6 +24,7 @@ import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SwitchCompat
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -41,8 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAddSchedule: Button
     private lateinit var btnStopAlarm: Button
     private lateinit var btnPickMusic: Button
-    private lateinit var switchNightMode: SwitchCompat
-    private lateinit var switchAppLock: SwitchCompat
+    private lateinit var btnMenu: ImageButton
     private lateinit var lvSchedules: ListView
     private lateinit var tvFooter: TextView
 
@@ -215,8 +217,7 @@ class MainActivity : AppCompatActivity() {
         btnAddSchedule = findViewById(R.id.btnAddSchedule)
         btnStopAlarm = findViewById(R.id.btnStopAlarm)
         btnPickMusic = findViewById(R.id.btnPickMusic)
-        switchNightMode = findViewById(R.id.switchNightMode)
-        switchAppLock = findViewById(R.id.switchAppLock)
+        btnMenu = findViewById(R.id.btnMenu)
         lvSchedules = findViewById(R.id.lvSchedules)
         tvFooter = findViewById(R.id.tvFooter)
 
@@ -227,35 +228,24 @@ class MainActivity : AppCompatActivity() {
             tvFooter.text = "Build by PEERLESS | v2.0"
         }
 
-        switchNightMode.isChecked = isNight
-        switchNightMode.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("night_mode", isChecked).apply()
-            AppCompatDelegate.setDefaultNightMode(
-                if (isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            )
-        }
-
         val isLockEnabled = prefs.getBoolean("app_lock", false)
-        switchAppLock.isChecked = isLockEnabled
         if (isLockEnabled && !isAuthenticated) {
             authenticateUser()
         }
 
-        switchAppLock.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked) {
-                val bm = BiometricManager.from(this)
-                val canAuth = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                if (canAuth == BiometricManager.BIOMETRIC_SUCCESS) {
-                    prefs.edit().putBoolean("app_lock", true).apply()
-                    Toast.makeText(this, "অ্যাপ লক চালু হয়েছে", Toast.LENGTH_SHORT).show()
-                } else {
-                    switchAppLock.isChecked = false
-                    Toast.makeText(this, "আপনার ফোনে কোনো লক সেট করা নেই!", Toast.LENGTH_LONG).show()
+        // ৩-ডট মেনু বাটন
+        btnMenu.setOnClickListener { view ->
+            val popup = PopupMenu(this, view)
+            popup.menu.add(0, 1, 0, "সেটিংস (Settings)")
+            popup.menu.add(0, 2, 1, "এবাউট (About)")
+            popup.setOnMenuItemClickListener { menuItem ->
+                when (menuItem.itemId) {
+                    1 -> showSettingsDialog()
+                    2 -> showAboutDialog()
                 }
-            } else {
-                prefs.edit().putBoolean("app_lock", false).apply()
-                Toast.makeText(this, "অ্যাপ লক বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
+                true
             }
+            popup.show()
         }
 
         btnPickMusic.setOnClickListener {
@@ -333,6 +323,99 @@ class MainActivity : AppCompatActivity() {
             btnStopAlarm.visibility = View.GONE
             Toast.makeText(this, "এলার্ম বন্ধ করা হয়েছে", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showSettingsDialog() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(50, 40, 50, 20)
+        }
+
+        val swNight = SwitchCompat(this).apply {
+            text = "নাইট মোড"
+            isChecked = prefs.getBoolean("night_mode", false)
+        }
+
+        val swLock = SwitchCompat(this).apply {
+            text = "অ্যাপ লক (Biometric/PIN)"
+            isChecked = prefs.getBoolean("app_lock", false)
+        }
+
+        val swAlarmEnabled = SwitchCompat(this).apply {
+            text = "কল যাওয়ার আগে এলার্ম বাজবে"
+            isChecked = prefs.getBoolean("alarm_enabled", true)
+        }
+
+        val swForeground = SwitchCompat(this).apply {
+            text = "ফোরগ্রাউন্ডে স্ক্রিন দেখাবে (বন্ধ = ব্যাকগ্রাউন্ড)"
+            isChecked = prefs.getBoolean("run_in_foreground", true)
+        }
+
+        val tvDurationLabel = TextView(this).apply {
+            text = "\nএলার্ম কত সেকেন্ড বাজার পর কল যাবে:"
+            textSize = 14f
+        }
+
+        val etDuration = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(prefs.getInt("alarm_duration_sec", 5).toString())
+            hint = "সেকেন্ড (যেমন: 5)"
+        }
+
+        layout.addView(swNight)
+        layout.addView(swLock)
+        layout.addView(swAlarmEnabled)
+        layout.addView(swForeground)
+        layout.addView(tvDurationLabel)
+        layout.addView(etDuration)
+
+        AlertDialog.Builder(this)
+            .setTitle("সেটিংস")
+            .setView(layout)
+            .setPositiveButton("সেভ করুন") { _, _ ->
+                val sec = etDuration.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 5
+                val nightChanged = prefs.getBoolean("night_mode", false) != swNight.isChecked
+
+                if (swLock.isChecked) {
+                    val bm = BiometricManager.from(this)
+                    val canAuth = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                    if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
+                        Toast.makeText(this, "আপনার ফোনে কোনো লক সেট করা নেই!", Toast.LENGTH_LONG).show()
+                        swLock.isChecked = false
+                    }
+                }
+
+                prefs.edit()
+                    .putBoolean("night_mode", swNight.isChecked)
+                    .putBoolean("app_lock", swLock.isChecked)
+                    .putBoolean("alarm_enabled", swAlarmEnabled.isChecked)
+                    .putBoolean("run_in_foreground", swForeground.isChecked)
+                    .putInt("alarm_duration_sec", sec)
+                    .apply()
+
+                if (nightChanged) {
+                    AppCompatDelegate.setDefaultNightMode(
+                        if (swNight.isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                    )
+                }
+                Toast.makeText(this, "সেটিংস সেভ হয়েছে!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
+    }
+
+    private fun showAboutDialog() {
+        val vName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (e: Exception) {
+            "2.0"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Schedule Call")
+            .setMessage("ভার্সন: v$vName\n\nনির্ধারিত সময়ে অটোমেটিক কল ও প্রি-কল এলার্ম অ্যাপ।\n\nBuild by PEERLESS")
+            .setPositiveButton("ঠিক আছে", null)
+            .show()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
