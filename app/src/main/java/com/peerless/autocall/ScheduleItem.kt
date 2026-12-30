@@ -2,10 +2,11 @@ package com.peerless.autocall
 
 data class ScheduleItem(
     val id: Int,
-    val phoneNumber: String,
-    val startHour: Int,
-    val startMinute: Int,
-    val endHour: Int,
-    val endMinute: Int,
-    val intervalMinutes: Int // 0 হলে শুধু ১ বার কল হবে
+    var phoneNumber: String,
+    var startHour: Int,
+    var startMinute: Int,
+    var endHour: Int = -1,
+    var endMinute: Int = -1,
+    var intervalMinutes: Int = 0,
+    var isEnabled: Boolean = true
 )
