@@ -43,7 +43,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etInterval: EditText
     private lateinit var btnAddSchedule: Button
     private lateinit var btnStopAlarm: Button
-    private lateinit var btnPickMusic: Button
     private lateinit var btnMenu: ImageButton
     private lateinit var lvSchedules: ListView
     private lateinit var tvFooter: TextView
@@ -216,17 +215,12 @@ class MainActivity : AppCompatActivity() {
         etInterval = findViewById(R.id.etInterval)
         btnAddSchedule = findViewById(R.id.btnAddSchedule)
         btnStopAlarm = findViewById(R.id.btnStopAlarm)
-        btnPickMusic = findViewById(R.id.btnPickMusic)
         btnMenu = findViewById(R.id.btnMenu)
         lvSchedules = findViewById(R.id.lvSchedules)
         tvFooter = findViewById(R.id.tvFooter)
 
-        try {
-            val vName = packageManager.getPackageInfo(packageName, 0).versionName
-            tvFooter.text = "Build by PEERLESS | v$vName"
-        } catch (e: Exception) {
-            tvFooter.text = "Build by PEERLESS | v2.0"
-        }
+        // ফুটারে ভার্সন দেখাবে না, শুধু ব্র্যান্ডের নাম থাকবে
+        tvFooter.text = "Build by PEERLESS"
 
         val isLockEnabled = prefs.getBoolean("app_lock", false)
         if (isLockEnabled && !isAuthenticated) {
@@ -246,16 +240,6 @@ class MainActivity : AppCompatActivity() {
                 true
             }
             popup.show()
-        }
-
-        btnPickMusic.setOnClickListener {
-            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "এলার্মের মিউজিক বাছাই করুন")
-                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-            }
-            ringtonePickerLauncher.launch(intent)
         }
 
         checkAndRequestPermissions()
@@ -363,46 +347,83 @@ class MainActivity : AppCompatActivity() {
             hint = "সেকেন্ড (যেমন: 5)"
         }
 
+        val btnMusicSettings = Button(this).apply {
+            text = "এলার্মের মিউজিক সেট করুন"
+            setBackgroundColor(0xFF00897B.toInt())
+            setTextColor(0xFFFFFFFF.toInt())
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 24
+            }
+            layoutParams = params
+            setOnClickListener {
+                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "এলার্মের মিউজিক বাছাই করুন")
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                }
+                ringtonePickerLauncher.launch(intent)
+            }
+        }
+
         layout.addView(swNight)
         layout.addView(swLock)
         layout.addView(swAlarmEnabled)
         layout.addView(swForeground)
         layout.addView(tvDurationLabel)
         layout.addView(etDuration)
+        layout.addView(btnMusicSettings)
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("সেটিংস")
             .setView(layout)
-            .setPositiveButton("সেভ করুন") { _, _ ->
-                val sec = etDuration.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 5
-                val nightChanged = prefs.getBoolean("night_mode", false) != swNight.isChecked
+            .setPositiveButton("সেভ করুন", null)
+            .setNegativeButton("বাতিল", null)
+            .create()
 
-                if (swLock.isChecked) {
+        dialog.setOnShowListener {
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            saveButton.setOnClickListener {
+                val sec = etDuration.text.toString().trim().toIntOrNull()?.coerceAtLeast(1) ?: 5
+                val oldNight = prefs.getBoolean("night_mode", false)
+                val newNight = swNight.isChecked
+                var lockValue = swLock.isChecked
+
+                if (lockValue) {
                     val bm = BiometricManager.from(this)
-                    val canAuth = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                    val canAuth = bm.canAuthenticate(
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
                     if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
                         Toast.makeText(this, "আপনার ফোনে কোনো লক সেট করা নেই!", Toast.LENGTH_LONG).show()
+                        lockValue = false
                         swLock.isChecked = false
                     }
                 }
 
                 prefs.edit()
-                    .putBoolean("night_mode", swNight.isChecked)
-                    .putBoolean("app_lock", swLock.isChecked)
+                    .putBoolean("night_mode", newNight)
+                    .putBoolean("app_lock", lockValue)
                     .putBoolean("alarm_enabled", swAlarmEnabled.isChecked)
                     .putBoolean("run_in_foreground", swForeground.isChecked)
                     .putInt("alarm_duration_sec", sec)
                     .apply()
 
-                if (nightChanged) {
+                dialog.dismiss()
+                Toast.makeText(this, "সেটিংস সেভ হয়েছে!", Toast.LENGTH_SHORT).show()
+
+                if (oldNight != newNight) {
                     AppCompatDelegate.setDefaultNightMode(
-                        if (swNight.isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                        if (newNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                     )
                 }
-                Toast.makeText(this, "সেটিংস সেভ হয়েছে!", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("বাতিল", null)
-            .show()
+        }
+
+        dialog.show()
     }
 
     private fun showAboutDialog() {
